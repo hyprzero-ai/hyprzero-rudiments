@@ -116,7 +116,15 @@ module Central
           pr = nil
           begin
             pr = Central.api("repos/#{@repo}/pulls", method:'POST', data:{'head'=>branch,'base'=>@base,'title'=>title,'body'=>'All required Store checks passed.'})
-            merged = Central.api("repos/#{@repo}/pulls/#{pr.fetch('number')}/merge",method:'PUT',data:{'sha'=>head,'merge_method'=>'squash'})
+            pr_path = "repos/#{@repo}/pulls/#{pr.fetch('number')}"
+            # GitHub computes mergeability asynchronously after opening a PR.
+            12.times do
+              state = Central.api(pr_path)['mergeable']
+              break if state == true
+              raise Invalid, '409: registry changed during validation' if state == false
+              sleep 1
+            end
+            merged = Central.api("#{pr_path}/merge",method:'PUT',data:{'sha'=>head,'merge_method'=>'squash'})
             raise Invalid, 'GitHub did not merge the registry update' unless merged['merged']
           rescue Invalid => e
             raise unless attempt < 7 && (e.message.include?('409') || e.message.include?('405'))

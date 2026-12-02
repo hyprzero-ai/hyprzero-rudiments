@@ -28,7 +28,11 @@ module Central
           status = exec('docker','run','--rm','--entrypoint','/root/osv-scanner','--mount',"type=bind,source=#{File.realpath('submission/Cargo.lock')},target=/input/Cargo.lock,readonly",
                         '--mount',"type=bind,source=#{out},target=/report",OSV,'scan','source','--format=json','--output=/report/result.json','--lockfile=/input/Cargo.lock')
           next 2 unless File.file?(report)
-          result = JSON.parse(File.read(report))
+          begin
+            result = JSON.parse(File.read(report))
+          rescue JSON::ParserError
+            next 2
+          end
           findings = Array(result['results']).flat_map { |r| r.fetch('packages', []) }.flat_map { |p| p.fetch('vulnerabilities', []) }
           if findings.any?
             warn findings.map { |v| v['id'] }.compact.join(', ')
