@@ -26,6 +26,8 @@ Central runs Google OSV-Scanner on the submitted native project's Cargo.lock, te
 
 Fix a blocking finding and submit a new commit. If the service was unavailable, reopen your issue to retry its exact request. Scanner service failures are also retried automatically.
 
+Central keeps the checked cover and screenshots with the platform downloads in the release. The Store card still loads if the author renames or moves the source repository.
+
 ## Set up Central
 
 Enable Issues and Actions, and enable **Allow GitHub Actions to create and approve pull requests**. The release bot must be able to merge its own data-only PRs to the default branch. Submissions begin through Issues, so a new contributor can submit without a maintainer approving a fork workflow. The submit action in author repositories uses no cross-repository token.

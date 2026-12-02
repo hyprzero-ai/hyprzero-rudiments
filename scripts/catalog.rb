@@ -114,11 +114,6 @@ module Central
       dir == '.' ? name : "#{dir}/#{name}"
     end
 
-    def url(path)
-      parts = path.split('/').map { |p| URI.encode_www_form_component(p).gsub('+', '%20') }
-      "https://raw.githubusercontent.com/#{@request['repository']}/#{@request['commit']}/#{parts.join('/')}"
-    end
-
     def image(entry, scan_dir)
       raise Invalid, 'Images need path and alt text' unless entry.is_a?(Hash) &&
         entry.keys.sort == %w[alt path] && entry['alt'].is_a?(String) && !entry['alt'].strip.empty?
@@ -131,11 +126,12 @@ module Central
               end
       raise Invalid, "Expected a PNG, JPEG or WebP image at #{path}" unless valid
       digest = Digest::SHA256.hexdigest(data)
+      asset = digest + File.extname(path).downcase
       if scan_dir
         FileUtils.mkdir_p(scan_dir)
-        File.binwrite(File.join(scan_dir, digest + File.extname(path).downcase), data)
+        File.binwrite(File.join(scan_dir, asset), data)
       end
-      { 'url' => url(path), 'alt' => entry['alt'], 'sha256' => digest }
+      { 'asset' => asset, 'alt' => entry['alt'], 'sha256' => digest }
     end
 
     def candidate(scan_dir: nil)

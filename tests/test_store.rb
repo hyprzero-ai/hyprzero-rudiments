@@ -75,7 +75,7 @@ class StoreTest < Minitest::Test
                  got.dig('listing','cover','sha256')
     assert_equal '1.0.0-rc.2+7',got['version']
     assert_equal 'Orbit',got.dig('listing','summary')
-    assert_includes got.dig('listing','cover','url'),"/#{sha}/effects/orbit/store/cover.png"
+    assert_equal got.dig('listing','cover','sha256') + '.png',got.dig('listing','cover','asset')
     assert_equal Digest::SHA256.hexdigest("version = 4\n"),got['cargo_lock_sha256']
   end
   def test_archive_checks_exact_target_members_and_recovers_same_bytes

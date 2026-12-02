@@ -74,7 +74,21 @@ module Central
     def self.hashes(dir, candidate)
       wanted = candidate.fetch('targets').map { |t| "package-#{t}.tar.gz" }.sort
       raise Invalid, 'Missing or unexpected platform packages' unless Dir.children(dir).sort == wanted
-      wanted.to_h { |name| [name, Digest::SHA256.file(File.join(dir, name)).hexdigest] }
+      packages = wanted.to_h { |name| [name, Digest::SHA256.file(File.join(dir, name)).hexdigest] }
+      listing = candidate.fetch('listing', {})
+      images = [listing['cover'], *listing.fetch('screenshots', [])].compact
+      media = 'submission/card-assets'
+      files = File.directory?(media) ? Dir.children(media).sort : []
+      raise Invalid, 'Missing or unexpected Store images' unless files == images.map { |i| i.fetch('asset') }.uniq.sort
+      images.each do |image|
+        name, digest = image.values_at('asset', 'sha256')
+        unless name.match?(/\A[0-9a-f]{64}\.(?:png|jpe?g|webp)\z/) && name.split('.').first == digest &&
+               File.lstat(File.join(media, name)).file? && Digest::SHA256.file(File.join(media, name)).hexdigest == digest
+          raise Invalid, 'Store image differs from the submitted commit'
+        end
+        packages[name] = digest
+      end
+      packages
     end
   end
 end

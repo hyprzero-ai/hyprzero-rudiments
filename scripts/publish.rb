@@ -40,12 +40,17 @@ module Central
           raise Invalid, 'Accepted artifacts could not be recovered' unless Archive.hashes(assets, c) == record['assets']
         end
         urls = release(record, assets)
+        platforms = c.fetch('targets').to_h { |target| [target, urls.fetch("package-#{target}.tar.gz")] }
+        listing = c.fetch('listing').to_h
+        image_url = ->(image) { urls.fetch(image.fetch('asset')).merge('alt' => image.fetch('alt')) }
+        listing['cover'] = image_url.call(listing['cover']) if listing['cover']
+        listing['screenshots'] = listing.fetch('screenshots', []).map(&image_url)
         update("Index #{c['id']} #{c['version']}") do |dir|
           registry = Registry.new(dir).entry(c).fetch('versions')
           packages = JSON.parse(File.binread(File.join(dir,'index.json'))).fetch('packages')
           existing = packages.fetch(c['id'], {}).fetch('versions', {})
           existing[c['version']] = { 'name'=>c['name'], 'min_hypr'=>c['min_hypr'], 'source'=>c['source'].merge('repository_id'=>c['repository_id']),
-                                    'listing'=>c['listing'], 'contributors'=>c['contributors'], 'platforms'=>urls }
+                                    'listing'=>listing, 'contributors'=>c['contributors'], 'platforms'=>platforms }
           # Publication retries can complete out of order. Use the latest indexed acceptance.
           accepted = registry.keys.select { |version| existing.key?(version) }
           latest = accepted.reverse.max_by { |version| Central.precedence(version) }
@@ -84,7 +89,10 @@ module Central
       check.call(item.fetch('assets'))
       missing = expected.keys - item['assets'].map { |a| a.fetch('name') }
       raise Invalid, 'Published release has missing assets' unless missing.empty? || item['draft']
-      missing.each { |name| Central.cmd('gh','release','upload',tag,File.join(dir,name),'--repo',@repo) }
+      missing.each do |name|
+        folder = name.start_with?('package-') ? dir : 'submission/card-assets'
+        Central.cmd('gh','release','upload',tag,File.join(folder,name),'--repo',@repo)
+      end
       item = get.call
       check.call(item.fetch('assets'))
       raise Invalid, 'The release is missing verified files' unless item['assets'].size == expected.size
@@ -92,10 +100,9 @@ module Central
       item = get.call
       raise Invalid, 'Release is still a draft' if item.fetch('draft')
       check.call(item.fetch('assets'))
-      record.fetch('targets').to_h do |target|
-        name = "package-#{target}.tar.gz"
-        asset = item.fetch('assets').find { |a| a['name'] == name }
-        [target, { 'url'=>asset.fetch('browser_download_url'), 'sha256'=>expected.fetch(name), 'bytes'=>asset.fetch('size') }]
+      item.fetch('assets').to_h do |asset|
+        name = asset.fetch('name')
+        [name, { 'url'=>asset.fetch('browser_download_url'), 'sha256'=>expected.fetch(name), 'bytes'=>asset.fetch('size') }]
       end
     end
 

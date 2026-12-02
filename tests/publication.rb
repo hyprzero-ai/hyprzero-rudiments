@@ -15,9 +15,8 @@ class PublicationTest < Minitest::Test
     def release(record, dir)
       raise Central::Invalid, 'GitHub unavailable' if outage
       @uploads << Central::Archive.hashes(dir, record)
-      record.fetch('targets').to_h do |target|
-        name = "package-#{target}.tar.gz"
-        [target, {'url'=>"https://example.invalid/#{name}", 'sha256'=>@uploads.last.fetch(name)}]
+      @uploads.last.to_h do |name, digest|
+        [name, {'url'=>"https://example.invalid/#{name}", 'sha256'=>digest}]
       end
     end
   end
@@ -30,9 +29,15 @@ class PublicationTest < Minitest::Test
         Central.write_json('catalog/index.json', 'schema'=>1,'packages'=>{})
         Central.write_json('event.json', 'issue'=>{'number'=>1})
         ENV['GITHUB_EVENT_PATH'], ENV['GITHUB_RUN_ID'] = File.realpath('event.json'), '10'
+        cover = 'verified cover bytes'
+        digest = Digest::SHA256.hexdigest(cover)
+        image = {'asset'=>"#{digest}.png", 'sha256'=>digest, 'alt'=>'Panel'}
+        Dir.mkdir('submission/card-assets')
+        media = File.join('submission/card-assets',image['asset'])
+        File.binwrite(media, cover)
         candidate = {'id'=>'studio/ferment-rudiment-orbit','version'=>'1.0.0','name'=>'Orbit','issue'=>1,'contributors'=>[14],
                      'repository_id'=>111, 'targets'=>['aarch64-apple-darwin'],'min_hypr'=>'0.2.0-beta.2',
-                     'source'=>{'commit'=>'a'*40}, 'listing'=>{}}
+                     'source'=>{'commit'=>'a'*40}, 'listing'=>{'cover'=>image,'screenshots'=>[image]}}
         proof = {'event'=>'workflow_dispatch','status'=>'completed','conclusion'=>'success','repository'=>{'id'=>111},
                  'actor'=>{'id'=>14},'head_sha'=>'a'*40}
         Central.write_json('submission/request.json','candidate'=>candidate,'actor'=>14,'proof'=>proof)
@@ -46,6 +51,10 @@ class PublicationTest < Minitest::Test
         assert_empty publisher.uploads
         assert_nil Central::Registry.new('catalog').entry(candidate)
         File.binwrite(file,'original verified bytes')
+        File.binwrite(media,'altered image')
+        assert_raises(Central::Invalid) { publisher.publish }
+        assert_nil Central::Registry.new('catalog').entry(candidate)
+        File.binwrite(media, cover)
         publisher.outage = true
         assert_raises(Central::Invalid) { publisher.publish }
         assert_empty Central.json(File.binread('catalog/index.json')).fetch('packages')
@@ -55,7 +64,11 @@ class PublicationTest < Minitest::Test
         assert_equal [signed],publisher.uploads
         entry = Central.json(File.binread('catalog/index.json')).fetch('packages').fetch(candidate['id'])
         assert_equal '1.0.0',entry['latest']
-        assert_equal signed.values.first,entry.dig('versions','1.0.0','platforms','aarch64-apple-darwin','sha256')
+        assert_equal signed.fetch(File.basename(file)),entry.dig('versions','1.0.0','platforms','aarch64-apple-darwin','sha256')
+        public_image = entry.dig('versions','1.0.0','listing','cover')
+        assert_equal "https://example.invalid/#{image['asset']}",public_image['url']
+        assert_equal public_image,entry.dig('versions','1.0.0','listing','screenshots',0)
+        assert_equal 'Panel',public_image['alt']
       end
     end
   ensure
