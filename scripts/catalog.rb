@@ -35,7 +35,7 @@ module Central
 
   def self.json(bytes)
     raise Invalid, 'JSON exceeds 8 MiB' if bytes.bytesize > MAX_JSON
-    value = JSON.parse(bytes, object_class: ObjectFields)
+    value = JSON.parse(bytes, object_class: ObjectFields, allow_duplicate_key: false)
     raise Invalid, 'Expected a JSON object' unless value.is_a?(Hash)
     value
   rescue JSON::ParserError => e

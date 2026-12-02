@@ -99,6 +99,7 @@ class StoreTest < Minitest::Test
   def test_input_rules
     %w[../x /x x//y x/ ./A].each { |p| assert_raises(Central::Invalid) { Central.path(p) } }
     assert_raises(Central::Invalid) { Central.json('{"a":1,"a":2}') }
+    assert_raises(Central::Invalid) { Central.json('{"store":{"contributors":[1],"contributors":[2]}}') }
     %w[0.1 01.1.0 0.1.0-01].each { |v| assert_raises(Central::Invalid) { Central.semver(v) } }
     assert_raises(Central::Invalid) { Central.submit(@candidate['source'].merge('actor'=>41)) }
   end
