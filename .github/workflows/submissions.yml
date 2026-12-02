@@ -1,22 +1,213 @@
-name: Check Store submissions
+name: Submit
 on:
-  push:
-    branches: [main]
-  pull_request:
+  issues:
+    types: [opened, reopened]
 
-permissions:
-  contents: read
+permissions: {}
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
+  intake:
+    if: github.event.issue.title == 'Submit Rudiment' && github.event.sender.id == github.event.issue.user.id
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      matrix: ${{ steps.check.outputs.matrix }}
+      native: ${{ steps.check.outputs.native }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          fetch-depth: 2
           persist-credentials: false
-      - run: python3 -m unittest discover -s tests
-      - name: Check proposed versions against their public source
-        if: github.event_name == 'pull_request'
-        run: python3 scripts/store.py check-pr HEAD^1
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4
+        with:
+          ruby-version: '3.3'
+      - run: ruby -Itests tests/test_store.rb
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ruby scripts/store.rb preflight
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: submission
+          path: submission/
+          if-no-files-found: error
+
+  dependencies:
+    needs: intake
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: submission
+          path: submission
+      - if: needs.intake.outputs.native == 'true'
+        run: ruby scripts/scan.rb dependencies
+
+  build:
+    needs: [intake, dependencies]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.intake.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4
+        with:
+          ruby-version: '3.3'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: submission
+          path: submission
+      - name: Get the official Hypr host tool
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ matrix.target }}
+        run: ruby scripts/store.rb tool "$TARGET"
+      - name: Test, compile and package the submitted commit
+        env:
+          TARGET: ${{ matrix.target }}
+        run: ruby scripts/store.rb build "$TARGET"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: build-${{ matrix.target }}
+          path: packages/package-${{ matrix.target }}.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  malware:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: dell/common-github-actions
+          ref: 197c484bdef0a7ada35ed2d65d77a9f98e229c1c
+          path: scanner
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: submission
+          path: submission
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: build-*
+          path: packages
+          merge-multiple: true
+      - run: ruby scripts/store.rb scan-files
+      - run: ruby scripts/scan.rb malware
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: verified-digests
+          path: hashes.json
+          if-no-files-found: error
+
+  smoke:
+    needs: [intake, malware]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.intake.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4
+        with:
+          ruby-version: '3.3'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: submission
+          path: submission
+      - name: Get the official Hypr host tool
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ matrix.target }}
+        run: ruby scripts/store.rb tool "$TARGET"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: build-${{ matrix.target }}
+          path: packages
+      - name: Load submitted package in a fresh Hypr host
+        env:
+          TARGET: ${{ matrix.target }}
+        run: ruby scripts/store.rb smoke "$TARGET"
+
+  publish:
+    needs: smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: central-release-${{ github.event.issue.number }}
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: submission
+          path: submission
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: build-*
+          path: packages
+          merge-multiple: true
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: verified-digests
+          path: verified
+      - name: Merge acceptance, release scanned bytes and update the index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          ruby scripts/store.rb publish
+
+  receipt:
+    if: always() && needs.intake.result != 'skipped'
+    needs: [intake, dependencies, build, malware, smoke, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Send the author the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          ruby -rjson -e 'jobs = JSON.parse(ENV.fetch("RESULTS")); failed = jobs.select { |_, v| %w[failure cancelled].include?(v["result"]) }.keys
+            link = "#{ENV.fetch("GITHUB_SERVER_URL")}/#{ENV.fetch("GITHUB_REPOSITORY")}/actions/runs/#{ENV.fetch("GITHUB_RUN_ID")}"
+            ok = jobs.dig("publish", "result") == "success"
+            text = ok ? "Published. Your version is in the Store index." : "Submission stopped at #{failed.join(", ")}. Open the run for the exact error. Submit an updated commit, or reopen this issue to retry the same one."
+            cmd = ["gh", "issue", ok ? "close" : "comment", ENV.fetch("ISSUE"), "--repo", ENV.fetch("GITHUB_REPOSITORY"), ok ? "--comment" : "--body", "#{text} [View checks](#{link})"]
+            exec(*cmd)'

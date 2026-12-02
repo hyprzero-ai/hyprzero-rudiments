@@ -1,50 +1,35 @@
-# Submit a Rudiment
+# Submit a version
 
-## From the Starter
+1. Set the publisher, package name, exact version and display name in your source manifest. Set `store.min_hypr` to the minimum desktop release, `store.targets` to the platforms you support, and `store.contributors` to the numeric GitHub IDs of people who can publish. Get your ID with `gh api user --jq .id`.
+2. Write your summary in `store/listing.json` beside the manifest. Optionally add a cover and screenshots with a relative path and alt text. Use PNG, JPEG or WebP. Commit the source, the card, images and the Cargo.lock used to build the package.
+3. In **your repository**, open **Actions → Submit to Rudiments Store → Run workflow**. Select your branch or tag and the path to the manifest. In the run summary, click **Submit to Rudiments Store** and send the filled-in GitHub form. The form records the exact commit. The issue shows the result and links to the checks.
 
-1. Give your Rudiment its own publisher, package ID, name and version in its manifest.
-2. Edit `store/listing.json` beside the manifest. Add any images to that same `store/` folder. Commit and push your work to your public GitHub repository.
-3. In **your repository**, open **Actions → Submit to Rudiments Store → Run workflow**. Select the branch or tag to submit. The default manifest is `rudiment.template.json` at the repository root. For a package in a subdirectory or a manifest-only extension, enter its path, for example `effects/echo/rudiment.json`.
-4. Open the finished run and click **Open Store submission** in its summary. GitHub opens a file containing your repository, the exact commit and the manifest path. Choose a new branch and open a pull request. GitHub offers a fork if you are an external contributor.
+The first accepted submission reserves the pair `publisher/package-name`. Its author must be in the submitted contributor list and must have started the source workflow at that commit with write access. A later release can come from another repository, including a renamed repository or a different GitHub organization. Central checks the author against the **previous accepted list**. Any listed contributor can add or remove contributors in the next accepted release. A published version keeps its original files. Use a new version to change them.
 
-The run also prints the filename and JSON in case you want to create the file yourself. A new version gets a new submission. Keep the publisher and package ID when updating your Rudiment.
-
-## Store card
-
-The manifest supplies the title, publisher, package ID and version. Use `store/listing.json` for a short description and optional images. A card with only a `summary` is valid.
+## Source manifest
 
 ```json
 {
-  "summary": "Echoes that follow the project tempo.",
-  "cover": { "path": "cover.webp", "alt": "The Echo delay panel" },
-  "screenshots": [
-    { "path": "screenshots/01-timing.png", "alt": "The timing controls set to dotted eighths" }
-  ]
+  "store": {
+    "min_hypr": "0.2.0-beta.2",
+    "contributors": [12345, 67890],
+    "targets": ["aarch64-apple-darwin", "x86_64-pc-windows-msvc"]
+  }
 }
 ```
 
-Image paths are relative to `store/`. Use PNG, JPEG or WebP. The cover represents the Rudiment in the catalog. Screenshots appear in the order you list them. Include only files you have committed. The images stay in your repository alongside that version.
+Place this field alongside `package`, `version` and the Rudiment declarations in `rudiment.template.json`. Native packages need Cargo source and its lockfile. Data-only submissions can also use `rudiment.json` with an empty artifacts object. For a package in a subdirectory, enter its repository-relative manifest path.
 
-## From an existing repository
+## Checks and release
 
-The Starter workflow is optional. Add the same `store/listing.json` beside your manifest. Create one file in this Store at `submissions/<publisher>/<package>/<version>.json`, using the identity and version from your manifest. The example below illustrates the format.
+Central runs Google OSV-Scanner on the submitted native project's Cargo.lock, tests and builds on every selected system, scans both the archives and their unpacked contents using ClamAV from Dell’s malware-scanner image, then asks a fresh Hypr host on each platform to load its package. A clean runner verifies the scanned SHA-256 digests, merges the acceptance record and uploads the same files to a GitHub release. Only a public release with matching asset digests enters `index.json`. The index keeps the source, minimum Hypr version, contributors and platform downloads for every version.
 
-```json
-{
-  "repository": "octo-audio/echo",
-  "commit": "0123456789abcdef0123456789abcdef01234567",
-  "manifest": "rudiment.template.json"
-}
-```
+Fix a blocking finding and submit a new commit. If the service was unavailable, reopen your issue to retry its exact request. Scanner service failures are also retried automatically.
 
-Use the full commit SHA (`git rev-parse HEAD` in your source checkout). Both `rudiment.template.json` and `rudiment.json` work. A public repository can contain several Rudiments, each with its own manifest and adjacent `store/`.
+## Set up Central
 
-**[Open a new Store file](https://github.com/hyprzero-ai/hyprzero-rudiments/new/main)** and propose it in a pull request. You can also generate a prefilled link from a checkout of the Store with your repository, SHA and manifest path.
+Enable Issues and Actions, and enable **Allow GitHub Actions to create and approve pull requests**. The release bot must be able to merge its own data-only PRs to the default branch. Submissions begin through Issues, so a new contributor can submit without a maintainer approving a fork workflow. The submit action in author repositories uses no cross-repository token.
 
-```sh
-python3 scripts/store.py prepare OWNER/REPO COMMIT path/to/rudiment.json
-```
+Before opening submissions for a new host version, run **Build Rudiments Store host tools** in the Hypr source repository. Publish its native binaries in Central under the release tag `host-tools-v<desktop-version>`. Keep the asset names from that workflow. Set `HOST_VERSION` in `scripts/catalog.rb` to the tested release. Central checks GitHub’s asset SHA-256 and the binary’s reported desktop version before use. This is a one-time setup per host release.
 
-## Review
-
-CI checks the submission filename against the pinned manifest and reads the card and its referenced images. A submission to an existing version cannot replace its source. Maintainers verify the publisher on the first submission and check source ownership on updates. Approval of the listing and distribution of installable builds are separate steps.
+For local checks run `ruby -Itests tests/test_store.rb`.

@@ -1,15 +1,14 @@
-name: Prepare a Rudiments Store submission
-description: Check a public Rudiment and open its versioned submission on GitHub
+name: Submit to Rudiments Store
+description: Open a submission for this exact GitHub Actions run
 inputs:
   manifest:
-    description: Path to the Rudiment manifest in the author's repository
+    description: Path to your Rudiment manifest
+    required: false
     default: rudiment.template.json
 runs:
   using: composite
   steps:
     - shell: bash
       env:
-        RUDIMENT_MANIFEST: ${{ inputs.manifest }}
-      run: |
-        python3 "$GITHUB_ACTION_PATH/scripts/store.py" prepare \
-          "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$RUDIMENT_MANIFEST" >> "$GITHUB_STEP_SUMMARY"
+        MANIFEST: ${{ inputs.manifest }}
+      run: ruby "$GITHUB_ACTION_PATH/scripts/store.rb" prepare
