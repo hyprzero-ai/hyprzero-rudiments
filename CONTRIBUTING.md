@@ -22,7 +22,7 @@ Place this field alongside `package`, `version` and the Rudiment declarations in
 
 ## Checks and release
 
-Central runs Google OSV-Scanner on the submitted native project's Cargo.lock, tests and builds on every selected system, scans both the archives and their unpacked contents using ClamAV from Dell’s malware-scanner image, then asks a fresh Hypr host on each platform to load its package. A clean runner verifies the scanned SHA-256 digests, merges the acceptance record and uploads the same files to a GitHub release. Only a public release with matching asset digests enters `index.json`. The index keeps the source, minimum Hypr version, contributors and platform downloads for every version.
+Central runs Google OSV-Scanner on the submitted native project's Cargo.lock, tests and builds on every selected system, scans the archives, their unpacked contents and optional Store images using ClamAV from Dell’s malware-scanner image, then asks a fresh Hypr host on each platform to load its package. A clean runner verifies the scanned SHA-256 digests, merges the acceptance record and uploads the same files to a GitHub release. Only a public release with matching asset digests enters `index.json`. The index keeps the source, minimum Hypr version, contributors and platform downloads for every version.
 
 Fix a blocking finding and submit a new commit. If the service was unavailable, reopen your issue to retry its exact request. Scanner service failures are also retried automatically.
 

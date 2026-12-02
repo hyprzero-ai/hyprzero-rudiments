@@ -33,7 +33,7 @@ module Central
     repo = api("repos/#{request['repository']}")
     raise Invalid, 'The source must be a public repository' if repo.fetch('private')
     with_source(request) do |source|
-      candidate = source.candidate.merge('issue'=>issue.fetch('number'), 'repository_id'=>repo.fetch('id'))
+      candidate = source.candidate(scan_dir: 'submission/card-assets').merge('issue'=>issue.fetch('number'), 'repository_id'=>repo.fetch('id'))
       state = Registry.new('.')
       proof = api("repos/#{request['repository']}/actions/runs/#{request['run_id']}") unless state.entry(candidate)
       state.authorize(candidate, actor, proof)

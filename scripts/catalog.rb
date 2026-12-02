@@ -80,7 +80,10 @@ module Central
     options = { stdin_data: input, binmode: true }
     options[:chdir] = dir if dir
     out, err, status = Open3.capture3(env, *args, **options)
-    raise Invalid, "#{args.first} #{args[1]}: #{err.scrub.strip[0, 1400]}" unless status.success?
+    unless status.success?
+      message = err.scrub.strip
+      raise Invalid, "#{args.first} #{args[1]}: #{message[-1800..-1] || message}"
+    end
     out
   end
 
@@ -116,7 +119,7 @@ module Central
       "https://raw.githubusercontent.com/#{@request['repository']}/#{@request['commit']}/#{parts.join('/')}"
     end
 
-    def image(entry)
+    def image(entry, scan_dir)
       raise Invalid, 'Images need path and alt text' unless entry.is_a?(Hash) &&
         entry.keys.sort == %w[alt path] && entry['alt'].is_a?(String) && !entry['alt'].strip.empty?
       path = sibling("store/#{Central.path(entry['path'])}")
@@ -127,10 +130,15 @@ module Central
               when '.webp' then data.start_with?('RIFF') && data[8, 4] == 'WEBP'
               end
       raise Invalid, "Expected a PNG, JPEG or WebP image at #{path}" unless valid
-      { 'url' => url(path), 'alt' => entry['alt'], 'sha256' => Digest::SHA256.hexdigest(data) }
+      digest = Digest::SHA256.hexdigest(data)
+      if scan_dir
+        FileUtils.mkdir_p(scan_dir)
+        File.binwrite(File.join(scan_dir, digest + File.extname(path).downcase), data)
+      end
+      { 'url' => url(path), 'alt' => entry['alt'], 'sha256' => digest }
     end
 
-    def candidate
+    def candidate(scan_dir: nil)
       manifest = Central.json(read(@request.fetch('manifest')))
       package = manifest.fetch('package')
       keys = [package.fetch('publisher'), package.fetch('name')]
@@ -156,8 +164,8 @@ module Central
       raise Invalid, 'Unknown field in store/listing.json' unless (card.keys - %w[summary cover screenshots]).empty?
       screenshots = card.fetch('screenshots', [])
       raise Invalid, 'screenshots must be an array' unless screenshots.is_a?(Array)
-      listing = { 'summary' => card['summary'], 'screenshots' => screenshots.map { |entry| image(entry) } }
-      listing['cover'] = image(card['cover']) if card['cover']
+      listing = { 'summary' => card['summary'], 'screenshots' => screenshots.map { |entry| image(entry, scan_dir) } }
+      listing['cover'] = image(card['cover'], scan_dir) if card['cover']
       native = !manifest['program'].nil? || !manifest.fetch('modules').empty?
       lock = read(sibling('Cargo.lock')) if native
       { 'id' => keys.join('/'), 'name' => name, 'version' => Central.semver(manifest.fetch('version')),

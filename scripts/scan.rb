@@ -48,7 +48,9 @@ module Central
       # same action image directly so only operational failures are retried.
       attempt('Prepare Dell ClamAV') { exec('docker','build','--pull','--tag','central-clamav','scanner/malware-scanner') }
       args = ['docker','run','--rm','--network=none','--entrypoint','clamscan']
-      %w[packages unpacked].each { |dir| args.concat(['--mount',"type=bind,source=#{File.realpath(dir)},target=/scan/#{dir},readonly"]) }
+      folders = %w[packages unpacked]
+      folders << 'submission/card-assets' if File.directory?('submission/card-assets')
+      folders.each { |dir| args.concat(['--mount',"type=bind,source=#{File.realpath(dir)},target=/scan/#{dir},readonly"]) }
       attempt('ClamAV', finding: 1) do
         exec(*args,'central-clamav','--recursive','--infected','--alert-exceeds-max=yes','--max-filesize=600M','--max-scansize=1200M','/scan')
       end

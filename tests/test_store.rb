@@ -69,7 +69,10 @@ class StoreTest < Minitest::Test
     req = Central.submit(@candidate['source'].merge('commit'=>sha,'manifest'=>'effects/orbit/rudiment.template.json'))
     File.write(File.join(root,'store','listing.json'),'{}')
     source = Central::Source.new(req,repo)
-    got = source.candidate
+    scan_dir = File.join(@dir,'card-assets')
+    got = source.candidate(scan_dir: scan_dir)
+    assert_equal Digest::SHA256.file(File.join(scan_dir,Dir.children(scan_dir).fetch(0))).hexdigest,
+                 got.dig('listing','cover','sha256')
     assert_equal '1.0.0-rc.2+7',got['version']
     assert_equal 'Orbit',got.dig('listing','summary')
     assert_includes got.dig('listing','cover','url'),"/#{sha}/effects/orbit/store/cover.png"
