@@ -1,0 +1,22 @@
+name: Check Store submissions
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests
+      - name: Check proposed versions against their public source
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/store.py check-pr HEAD^1
