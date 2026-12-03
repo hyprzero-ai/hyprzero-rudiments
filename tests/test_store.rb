@@ -103,6 +103,34 @@ class StoreTest < Minitest::Test
     %w[0.1 01.1.0 0.1.0-01].each { |v| assert_raises(Central::Invalid) { Central.semver(v) } }
     assert_raises(Central::Invalid) { Central.submit(@candidate['source'].merge('actor'=>41)) }
   end
+  def test_smoke_only_opens_the_scanned_platform_archive
+    Dir.chdir(@dir) do
+      %w[source packages verified submission].each { |dir| Dir.mkdir(dir) }
+      target = @candidate.fetch('targets').first
+      filename = "package-#{target}.tar.gz"
+      archive = File.join('packages', filename)
+      manifest = {'package'=>{'publisher'=>'music', 'name'=>'ferment-rudiment-orbit'},
+                  'version'=>'1.0.0', 'artifacts'=>{}, 'modules'=>[]}
+      Central.write_json('source/rudiment.json', manifest)
+      Central.write_json('submission/request.json', 'candidate'=>@candidate)
+      Central::Archive.pack('source', archive, @candidate, target)
+      # Ruby acts as the test host and records exactly which manifest it opened.
+      File.write('smoke', "File.binwrite('opened.json', File.binread(File.join(ARGV.fetch(0), 'rudiment.json')))")
+      hashes = Central::Archive.hashes('packages', @candidate)
+      Central.write_json('verified/hashes.json', hashes)
+      capture_io { Central.smoke(target, RbConfig.ruby) }
+      assert_equal manifest, Central.json(File.binread('opened.json'))
+      File.delete('opened.json')
+
+      Central.write_json('verified/hashes.json', {})
+      assert_raises(Central::Invalid) { Central.smoke(target, RbConfig.ruby) }
+      Central.write_json('verified/hashes.json', hashes)
+      File.open(archive, 'ab') { |f| f.write('changed after scanning') }
+      error = assert_raises(Central::Invalid) { Central.smoke(target, RbConfig.ruby) }
+      assert_match(/scanned SHA-256/, error.message)
+      refute File.exist?('opened.json')
+    end
+  end
   def test_scanner_findings_block_and_infrastructure_errors_retry
     calls = 0
     assert_raises(Central::Invalid) { Central::Scan.attempt('AV',finding:1) { calls += 1; 1 } }

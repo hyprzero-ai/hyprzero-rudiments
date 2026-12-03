@@ -96,6 +96,8 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+    outputs:
+      digests_id: ${{ steps.digests.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -117,7 +119,8 @@ jobs:
           merge-multiple: true
       - run: ruby scripts/store.rb scan-files
       - run: ruby scripts/scan.rb malware
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      - id: digests
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: verified-digests
           path: hashes.json
@@ -152,13 +155,18 @@ jobs:
         with:
           name: build-${{ matrix.target }}
           path: packages
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.malware.outputs.digests_id || '0' }}
+          merge-multiple: true
+          path: verified
       - name: Load submitted package in a fresh Hypr host
         env:
           TARGET: ${{ matrix.target }}
         run: ruby scripts/store.rb smoke "$TARGET"
 
   publish:
-    needs: smoke
+    needs: [malware, smoke]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     concurrency:
@@ -182,7 +190,8 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          name: verified-digests
+          artifact-ids: ${{ needs.malware.outputs.digests_id || '0' }}
+          merge-multiple: true
           path: verified
       - name: Merge acceptance, release scanned bytes and update the index
         env:

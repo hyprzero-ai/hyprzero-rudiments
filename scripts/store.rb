@@ -99,6 +99,20 @@ module Central
     end
   end
 
+  def self.smoke(target, host)
+    filename = "package-#{target}.tar.gz"
+    archive = File.join('packages', filename)
+    scanned = json(File.binread('verified/hashes.json'))
+    unless scanned[filename] == Digest::SHA256.file(archive).hexdigest
+      raise Invalid, "The #{target} package does not match the scanned SHA-256"
+    end
+    Dir.mktmpdir do |dir|
+      root = File.join(dir, 'package')
+      Archive.unpack(archive, root, request, target)
+      puts cmd(host, 'smoke', root)
+    end
+  end
+
   def self.main(args)
     case args
     when ['prepare'] then prepare
@@ -118,18 +132,10 @@ module Central
         return
       end
       tool = File.join(ENV.fetch('RUNNER_TEMP'), "hypr-rudiment-ci#{target.include?('windows') ? '.exe' : ''}")
-      begin
-        if command == 'build'
-          build(target, tool)
-        elsif command == 'smoke'
-          Dir.mktmpdir do |dir|
-            root = File.join(dir, 'package')
-            Archive.unpack("packages/package-#{target}.tar.gz", root, request, target)
-            puts cmd(tool, 'smoke', root)
-          end
-        else
-          raise Invalid, 'Unknown command'
-        end
+      case command
+      when 'build' then build(target, tool)
+      when 'smoke' then smoke(target, tool)
+      else raise Invalid, 'Unknown command'
       end
     end
   end

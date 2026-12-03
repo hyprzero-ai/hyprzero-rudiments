@@ -1,5 +1,7 @@
 # Submit a version
 
+Keep the Rudiment source in a public GitHub repository. Sign in to GitHub to send the submission. GitHub supplies the workflow token automatically.
+
 1. Set the publisher, package name, exact version and display name in your source manifest. Set `store.min_hypr` to the minimum desktop release, `store.targets` to the platforms you support, and `store.contributors` to the numeric GitHub IDs of people who can publish. Get your ID with `gh api user --jq .id`.
 2. Write your summary in `store/listing.json` beside the manifest. Optionally add a cover and screenshots with a relative path and alt text. Use PNG, JPEG or WebP. Commit the source, the card, images and the Cargo.lock used to build the package.
 3. In **your repository**, open **Actions → Submit to Rudiments Store → Run workflow**. Select your branch or tag and the path to the manifest. In the run summary, click **Submit to Rudiments Store** and send the filled-in GitHub form. The form records the exact commit. The issue shows the result and links to the checks.
@@ -29,6 +31,8 @@ Fix a blocking finding and submit a new commit. If the service was unavailable, 
 Central keeps the checked cover and screenshots with the platform downloads in the release. The Store card still loads if the author renames or moves the source repository.
 
 ## Set up Central
+
+Before inviting authors, publish the Starter with its **Submit to Rudiments Store** workflow and enable **Template repository** in the Starter’s GitHub settings.
 
 Enable Issues and Actions, and enable **Allow GitHub Actions to create and approve pull requests**. The release bot must be able to merge its own data-only PRs to the default branch. Submissions begin through Issues, so a new contributor can submit without a maintainer approving a fork workflow. The submit action in author repositories uses no cross-repository token.
 
