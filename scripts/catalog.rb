@@ -11,7 +11,7 @@ require 'uri'
 
 module Central
   STORE = 'hyprzero-ai/hyprzero-rudiments'
-  BOT_LOGIN = 'hyprzero-rudiments[bot]'
+  BOT_LOGIN = 'hyprzero-rudiment-bot[bot]'
   DEFAULT_FEED_URL = 'https://dl.hyprzero.app/updates/beta.json'
   SUBMIT_WORKFLOW_PATH = '.github/workflows/submit-to-store.yml'
   RUNNERS = {
