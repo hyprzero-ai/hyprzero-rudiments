@@ -1,7 +1,8 @@
 name: Submit
 on:
-  issues:
-    types: [opened, reopened]
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    branches: [main]
 
 permissions: {}
 defaults:
@@ -10,11 +11,15 @@ defaults:
 
 jobs:
   intake:
-    if: github.event.issue.title == 'Submit Rudiment' && github.event.sender.id == github.event.issue.user.id
+    if: >-
+      github.event.pull_request.user.login == 'hyprzero-rudiments[bot]' &&
+      startsWith(github.event.pull_request.head.ref, 'submissions/') &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
+      pull-requests: read
       actions: read
     outputs:
       matrix: ${{ steps.check.outputs.matrix }}
@@ -30,7 +35,14 @@ jobs:
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
+          STORE_ERROR_FILE: errors/intake.txt
         run: ruby scripts/store.rb preflight
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: error-intake
+          path: errors/intake.txt
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: submission
@@ -52,7 +64,15 @@ jobs:
           name: submission
           path: submission
       - if: needs.intake.outputs.native == 'true'
+        env:
+          STORE_ERROR_FILE: errors/dependencies.txt
         run: ruby scripts/scan.rb dependencies
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: error-dependencies
+          path: errors/dependencies.txt
+          if-no-files-found: ignore
 
   build:
     needs: [intake, dependencies]
@@ -74,15 +94,22 @@ jobs:
         with:
           name: submission
           path: submission
-      - name: Get the official Hypr host tool
+      - name: Get the official Hypr release CLI
         env:
-          GH_TOKEN: ${{ github.token }}
           TARGET: ${{ matrix.target }}
+          STORE_ERROR_FILE: errors/build-${{ matrix.target }}.txt
         run: ruby scripts/store.rb tool "$TARGET"
       - name: Test, compile and package the submitted commit
         env:
           TARGET: ${{ matrix.target }}
+          STORE_ERROR_FILE: errors/build-${{ matrix.target }}.txt
         run: ruby scripts/store.rb build "$TARGET"
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: error-build-${{ matrix.target }}
+          path: errors/build-${{ matrix.target }}.txt
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: build-${{ matrix.target }}
@@ -117,8 +144,18 @@ jobs:
           pattern: build-*
           path: packages
           merge-multiple: true
-      - run: ruby scripts/store.rb scan-files
-      - run: ruby scripts/scan.rb malware
+      - env:
+          STORE_ERROR_FILE: errors/malware.txt
+        run: ruby scripts/store.rb scan-files
+      - env:
+          STORE_ERROR_FILE: errors/malware.txt
+        run: ruby scripts/scan.rb malware
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: error-malware
+          path: errors/malware.txt
+          if-no-files-found: ignore
       - id: digests
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -146,10 +183,10 @@ jobs:
         with:
           name: submission
           path: submission
-      - name: Get the official Hypr host tool
+      - name: Get the official Hypr release CLI
         env:
-          GH_TOKEN: ${{ github.token }}
           TARGET: ${{ matrix.target }}
+          STORE_ERROR_FILE: errors/smoke-${{ matrix.target }}.txt
         run: ruby scripts/store.rb tool "$TARGET"
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
@@ -160,17 +197,24 @@ jobs:
           artifact-ids: ${{ needs.malware.outputs.digests_id || '0' }}
           merge-multiple: true
           path: verified
-      - name: Load submitted package in a fresh Hypr host
+      - name: Load submitted package in Hypr release CLI
         env:
           TARGET: ${{ matrix.target }}
+          STORE_ERROR_FILE: errors/smoke-${{ matrix.target }}.txt
         run: ruby scripts/store.rb smoke "$TARGET"
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: error-smoke-${{ matrix.target }}
+          path: errors/smoke-${{ matrix.target }}.txt
+          if-no-files-found: ignore
 
   publish:
     needs: [malware, smoke]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     concurrency:
-      group: central-release-${{ github.event.issue.number }}
+      group: central-release-${{ github.event.pull_request.number }}
     permissions:
       contents: write
       pull-requests: write
@@ -193,12 +237,19 @@ jobs:
           artifact-ids: ${{ needs.malware.outputs.digests_id || '0' }}
           merge-multiple: true
           path: verified
-      - name: Merge acceptance, release scanned bytes and update the index
+      - name: Release scanned bytes, update index and merge PR
         env:
           GH_TOKEN: ${{ github.token }}
+          STORE_ERROR_FILE: errors/publish.txt
         run: |
           gh auth setup-git
           ruby scripts/store.rb publish
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: error-publish
+          path: errors/publish.txt
+          if-no-files-found: ignore
 
   receipt:
     if: always() && needs.intake.result != 'skipped'
@@ -206,17 +257,35 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      issues: write
+      pull-requests: write
+      actions: read
     steps:
-      - name: Send the author the result
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        continue-on-error: true
+        with:
+          pattern: error-*
+          path: errors
+          merge-multiple: true
+      - name: Report result on the submission pull request
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ github.event.issue.number }}
+          PR: ${{ github.event.pull_request.number }}
           RESULTS: ${{ toJSON(needs) }}
         run: |
-          ruby -rjson -e 'jobs = JSON.parse(ENV.fetch("RESULTS")); failed = jobs.select { |_, v| %w[failure cancelled].include?(v["result"]) }.keys
+          ruby -rjson -e '
+            jobs = JSON.parse(ENV.fetch("RESULTS"))
+            failed = jobs.select { |_, v| %w[failure cancelled].include?(v["result"]) }.keys
             link = "#{ENV.fetch("GITHUB_SERVER_URL")}/#{ENV.fetch("GITHUB_REPOSITORY")}/actions/runs/#{ENV.fetch("GITHUB_RUN_ID")}"
             ok = jobs.dig("publish", "result") == "success"
-            text = ok ? "Published. Your version is in the Store index." : "Submission stopped at #{failed.join(", ")}. Open the run for the exact error. Submit an updated commit, or reopen this issue to retry the same one."
-            cmd = ["gh", "issue", ok ? "close" : "comment", ENV.fetch("ISSUE"), "--repo", ENV.fetch("GITHUB_REPOSITORY"), ok ? "--comment" : "--body", "#{text} [View checks](#{link})"]
-            exec(*cmd)'
+            details = Dir.glob("errors/*.txt").sort.map { |p| File.read(p).strip }.reject(&:empty?).uniq
+            text = if ok
+              "Published. Your version is in the Store index."
+            elsif !details.empty?
+              "Submission failed at #{failed.join(", ")}: #{details.join(" | ")}"
+            else
+              "Submission stopped at #{failed.join(", ")}. Open the run for the exact error."
+            end
+            body = "#{text} [View checks](#{link})"
+            system("gh", "pr", "comment", ENV.fetch("PR"), "--repo", ENV.fetch("GITHUB_REPOSITORY"), "--body", body) || exit(1)
+            exit(ok ? 0 : 1)
+          '

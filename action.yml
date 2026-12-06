@@ -1,14 +1,29 @@
 name: Submit to Rudiments Store
-description: Open a submission for this exact GitHub Actions run
+description: Submit this Rudiment to the HyprZero Rudiments Store via GitHub OIDC and wait for Store checks
 inputs:
   manifest:
     description: Path to your Rudiment manifest
     required: false
     default: rudiment.template.json
+  api_url:
+    description: Rudiments Store submission API endpoint
+    required: false
+    default: https://api.hyprzero.app/rudiments/submissions
+  audience:
+    description: GitHub Actions OIDC audience
+    required: false
+    default: https://api.hyprzero.app/rudiments
+  timeout_minutes:
+    description: Maximum minutes to wait for Store checks
+    required: false
+    default: '60'
 runs:
   using: composite
   steps:
     - shell: bash
       env:
         MANIFEST: ${{ inputs.manifest }}
-      run: ruby "$GITHUB_ACTION_PATH/scripts/store.rb" prepare
+        SUBMISSION_API_URL: ${{ inputs.api_url }}
+        OIDC_AUDIENCE: ${{ inputs.audience }}
+        WAIT_TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
+      run: ruby "$GITHUB_ACTION_PATH/scripts/submit.rb"

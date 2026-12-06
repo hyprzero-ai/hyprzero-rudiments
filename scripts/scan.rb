@@ -59,9 +59,19 @@ module Central
 end
 
 if $PROGRAM_NAME == __FILE__
-  case ARGV
-  when ['dependencies'] then Central::Scan.dependencies
-  when ['malware'] then Central::Scan.malware
-  else abort 'Expected dependencies or malware'
+  begin
+    case ARGV
+    when ['dependencies'] then Central::Scan.dependencies
+    when ['malware'] then Central::Scan.malware
+    else raise Central::Invalid, 'Expected dependencies or malware'
+    end
+  rescue StandardError => e
+    message = e.message.to_s.gsub(/[[:cntrl:]]/, ' ').strip[0, 800]
+    warn message
+    if ENV['STORE_ERROR_FILE'] && !ENV['STORE_ERROR_FILE'].empty?
+      FileUtils.mkdir_p(File.dirname(ENV['STORE_ERROR_FILE']))
+      File.write(ENV['STORE_ERROR_FILE'], "#{message}\n")
+    end
+    exit 1
   end
 end
