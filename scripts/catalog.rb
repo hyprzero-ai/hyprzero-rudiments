@@ -139,8 +139,8 @@ module Central
       package = manifest.fetch('package')
       keys = [package.fetch('publisher'), package.fetch('name')]
       raise Invalid, 'Invalid Rudiment identity' unless keys.all? { |k| k.is_a?(String) && KEY.match?(k) && !k.include?('..') && !k.end_with?('.') && !k.end_with?('.lock') } &&
-        keys.last.start_with?('ferment-rudiment-') && keys.last.size > 'ferment-rudiment-'.size
-      raise Invalid, 'Give this Starter your own package ID before submitting it' if keys == ['org.example', 'ferment-rudiment-template']
+        keys.last.start_with?('hyprzero-rudiment-') && keys.last.size > 'hyprzero-rudiment-'.size
+      raise Invalid, 'Give this Starter your own package ID before submitting it' if keys == ['org.example', 'hyprzero-rudiment-template']
       name = manifest.fetch('name')
       raise Invalid, 'Give the Rudiment a display name' unless name.is_a?(String) && !name.strip.empty?
       raise Invalid, 'Submit native source, with an empty artifacts object' unless manifest['artifacts'] == {}

@@ -35,7 +35,7 @@ class PublicationTest < Minitest::Test
         Dir.mkdir('submission/card-assets')
         media = File.join('submission/card-assets',image['asset'])
         File.binwrite(media, cover)
-        candidate = {'id'=>'studio/ferment-rudiment-orbit','version'=>'1.0.0','name'=>'Orbit','issue'=>1,'contributors'=>[14],
+        candidate = {'id'=>'studio/hyprzero-rudiment-orbit','version'=>'1.0.0','name'=>'Orbit','issue'=>1,'contributors'=>[14],
                      'repository_id'=>111, 'targets'=>['aarch64-apple-darwin'],'min_hypr'=>'0.2.0-beta.2',
                      'source'=>{'commit'=>'a'*40}, 'listing'=>{'cover'=>image,'screenshots'=>[image]}}
         proof = {'event'=>'workflow_dispatch','status'=>'completed','conclusion'=>'success','repository'=>{'id'=>111},

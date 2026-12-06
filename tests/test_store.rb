@@ -7,7 +7,7 @@ require_relative 'publication'
 class StoreTest < Minitest::Test
   def setup
     @dir = Dir.mktmpdir
-    @candidate = { 'id'=>'music/ferment-rudiment-orbit', 'version'=>'1.0.0', 'contributors'=>[41,73],
+    @candidate = { 'id'=>'music/hyprzero-rudiment-orbit', 'version'=>'1.0.0', 'contributors'=>[41,73],
                    'repository_id'=>18, 'issue'=>3, 'targets'=>['aarch64-apple-darwin'],
                    'source'=>{'repository'=>'first/source','commit'=>'a'*40,'manifest'=>'rudiment.template.json','run_id'=>93} }
     @proof = { 'event'=>'workflow_dispatch','status'=>'completed','conclusion'=>'success',
@@ -56,7 +56,7 @@ class StoreTest < Minitest::Test
     root = File.join(repo,'effects','orbit')
     FileUtils.mkdir_p(File.join(root,'store'))
     card = {'summary'=>'Orbit','cover'=>{'alt'=>'Knob','path'=>'cover.png'}}
-    manifest = {'package'=>{'publisher'=>'music','name'=>'ferment-rudiment-orbit'},'version'=>'1.0.0-rc.2+7',
+    manifest = {'package'=>{'publisher'=>'music','name'=>'hyprzero-rudiment-orbit'},'version'=>'1.0.0-rc.2+7',
                 'name'=>'Orbit','program'=>{'abi'=>1},'modules'=>[],'artifacts'=>{},
                 'store'=>{'min_hypr'=>'0.2.0-beta.2','contributors'=>[41],'targets'=>['aarch64-apple-darwin']}}
     File.binwrite(File.join(root,'Cargo.lock'),"version = 4\n")
@@ -82,7 +82,7 @@ class StoreTest < Minitest::Test
     target = @candidate['targets'][0]
     root = File.join(@dir,'in')
     Dir.mkdir(root)
-    manifest = {'package'=>{'publisher'=>'music','name'=>'ferment-rudiment-orbit'},'version'=>'1.0.0',
+    manifest = {'package'=>{'publisher'=>'music','name'=>'hyprzero-rudiment-orbit'},'version'=>'1.0.0',
                 'artifacts'=>{target=>{'file'=>'rudiment.dylib','bytes'=>4}}}
     File.binwrite(File.join(root,'rudiment.dylib'),'data')
     File.write(File.join(root,'rudiment.json'),JSON.generate(manifest))
@@ -109,7 +109,7 @@ class StoreTest < Minitest::Test
       target = @candidate.fetch('targets').first
       filename = "package-#{target}.tar.gz"
       archive = File.join('packages', filename)
-      manifest = {'package'=>{'publisher'=>'music', 'name'=>'ferment-rudiment-orbit'},
+      manifest = {'package'=>{'publisher'=>'music', 'name'=>'hyprzero-rudiment-orbit'},
                   'version'=>'1.0.0', 'artifacts'=>{}, 'modules'=>[]}
       Central.write_json('source/rudiment.json', manifest)
       Central.write_json('submission/request.json', 'candidate'=>@candidate)
