@@ -22,7 +22,8 @@ module Central
     'x86_64-apple-darwin' => 'macos-15-intel',
     'aarch64-pc-windows-msvc' => 'windows-11-arm'
   }.freeze
-  KEY = /\A[a-z][a-z0-9._-]{0,127}\z/
+  PUBLISHER_KEY = /\A[a-z](?:[a-z0-9-]{0,62}[a-z0-9])?\z/
+  KEY = /\A[a-z][a-z0-9_-]{0,127}\z/
   NUMBER = '(?:0|[1-9][0-9]*)'
   PRE = '(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
   SEMVER = /\A#{NUMBER}\.#{NUMBER}\.#{NUMBER}(?:-#{PRE}(?:\.#{PRE})*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\z/
@@ -60,7 +61,8 @@ module Central
   def self.valid_package_id!(value)
     keys = value.is_a?(String) ? value.split('/', -1) : []
     valid = keys.size == 2 &&
-            keys.all? { |k| KEY.match?(k) && !k.include?('..') && !k.end_with?('.') && !k.end_with?('.lock') } &&
+            PUBLISHER_KEY.match?(keys.first) &&
+            KEY.match?(keys.last) &&
             keys.last.start_with?('hyprzero-rudiment-') && keys.last.size > 'hyprzero-rudiment-'.size
     raise Invalid, "Invalid Rudiment identity #{value.inspect}" unless valid
 
@@ -273,7 +275,7 @@ module Central
       raise Invalid, 'Invalid Rudiment identity' unless keys.all? { |k| k.is_a?(String) }
 
       id = Central.valid_package_id!(keys.join('/'))
-      raise Invalid, 'Give this Starter your own package ID before submitting it' if id == 'org.example/hyprzero-rudiment-template'
+      raise Invalid, 'Give this Starter your own package ID before submitting it' if id == 'your-github-username/hyprzero-rudiment-template'
 
       name = manifest.fetch('name')
       raise Invalid, 'Give the Rudiment a display name' unless name.is_a?(String) && !name.strip.empty?
@@ -320,6 +322,28 @@ module Central
       File.file?(path) ? Central.json(File.binread(path)) : nil
     end
 
+    def publishers
+      path = File.join(@root, 'publishers.json')
+      File.file?(path) ? Central.json(File.binread(path)) : {}
+    end
+
+    def verify_publisher!(candidate, previous)
+      publisher = candidate.fetch('id').split('/', 2).first
+      repo = candidate.dig('source', 'repository').to_s
+      repo_owner = repo.split('/', 2).first.to_s.downcase
+      reserved = publishers[publisher]
+      if reserved
+        owners = Array(reserved['github_owners']).map { |o| o.to_s.downcase }
+        return if owners.include?(repo_owner)
+
+        raise Invalid, "Publisher #{publisher} is reserved; repository owner #{repo_owner} is not authorized to publish under it"
+      end
+      return if previous
+      return if publisher == repo_owner
+
+      raise Invalid, "Publisher #{publisher} must match the GitHub repository owner #{repo_owner}"
+    end
+
     def verify_proof(candidate, actor, proof)
       source = candidate.fetch('source')
       expected_event = source.fetch('event')
@@ -338,6 +362,7 @@ module Central
 
     def authorize(candidate, actor, proof)
       previous = entry(candidate)
+      verify_publisher!(candidate, previous)
       if previous
         if previous['status'] == 'blocked'
           reason = previous['status_reason'].to_s.strip

@@ -8,7 +8,7 @@ require 'shellwords'
 require 'zlib'
 
 module Central
-  SUBMISSION_PATH = %r{\Asubmissions/[a-z][a-z0-9._-]*/hyprzero-rudiment-[a-z0-9._-]+/[^/]+\.json\z}
+  SUBMISSION_PATH = %r{\Asubmissions/[a-z](?:[a-z0-9-]{0,62}[a-z0-9])?/hyprzero-rudiment-[a-z0-9_-]+/[^/]+\.json\z}
 
   def self.write_json(file, object)
     File.write(file, JSON.pretty_generate(object) + "\n")

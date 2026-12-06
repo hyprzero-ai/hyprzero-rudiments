@@ -14,7 +14,7 @@ class StoreTest < Minitest::Test
   def setup
     @dir = Dir.mktmpdir
     @source_req = {
-      'repository' => 'first/source',
+      'repository' => 'music/source',
       'repository_id' => 18,
       'commit' => 'a' * 40,
       'manifest' => 'rudiment.template.json',
@@ -155,7 +155,7 @@ class StoreTest < Minitest::Test
     next_version = @candidate.merge('version' => '1.1.0', 'pr' => 7, 'contributors' => [91], 'repository_id' => 55, 'source' => next_source)
     next_proof = @proof.merge('id' => 94, 'repository' => { 'id' => 55 }, 'actor' => { 'id' => 73 }, 'head_sha' => 'b' * 40)
     @registry.reserve(next_version, 73, next_proof, {})
-    assert_equal 'first/source', @registry.entry(@candidate).dig('versions', '1.0.0', 'source', 'repository')
+    assert_equal 'music/source', @registry.entry(@candidate).dig('versions', '1.0.0', 'source', 'repository')
 
     future_source = next_source.merge('commit' => 'c' * 40, 'run_id' => 95)
     future = next_version.merge('version' => '1.2.0', 'pr' => 8, 'contributors' => [41], 'source' => future_source)
@@ -320,6 +320,25 @@ class StoreTest < Minitest::Test
     %w[0.1 01.1.0 0.1.0-01].each { |v| assert_raises(Central::Invalid) { Central.semver(v) } }
     assert_raises(Central::Invalid) { Central.submit(@source_req.merge('extra' => 1)) }
     assert_raises(Central::Invalid) { Central.submit(@source_req.merge('event' => 'pull_request')) }
+  end
+
+  def test_package_id_rejects_dots_and_invalid_publishers
+    assert_equal 'hyprzero/hyprzero-rudiment-dj', Central.valid_package_id!('hyprzero/hyprzero-rudiment-dj')
+    assert_equal 'alice-dev/hyprzero-rudiment-my_tool-2', Central.valid_package_id!('alice-dev/hyprzero-rudiment-my_tool-2')
+    %w[
+      app.hyprzero/hyprzero-rudiment-dj
+      com.evil/hyprzero-rudiment-foo
+      music/hyprzero-rudiment-foo.bar
+      music-/hyprzero-rudiment-foo
+      music_dev/hyprzero-rudiment-foo
+      music/hyprzero-rudiment-
+      music/other-tool
+    ].each do |bad|
+      assert_raises(Central::Invalid, "expected rejection for #{bad}") { Central.valid_package_id!(bad) }
+    end
+    assert_match Central::SUBMISSION_PATH, 'submissions/hyprzero/hyprzero-rudiment-dj/0.1.0.json'
+    refute_match Central::SUBMISSION_PATH, 'submissions/app.hyprzero/hyprzero-rudiment-dj/0.1.0.json'
+    refute_match Central::SUBMISSION_PATH, 'submissions/hyprzero/hyprzero-rudiment-a.b/0.1.0.json'
   end
 
   def test_smoke_calls_hypr_rudiment_check_json_only_on_scanned_archive
@@ -522,5 +541,37 @@ class StoreTest < Minitest::Test
     assert_raises(Central::Invalid) { Central::PackageStatus.apply(@dir, package_id: 'bad/id', status: 'delisted') }
     assert_raises(Central::Invalid) { Central::PackageStatus.apply(@dir, package_id: 'music/hyprzero-rudiment-missing', status: 'delisted') }
     assert_raises(Central::Invalid) { Central::PackageStatus.apply(@dir, package_id: id, status: 'unknown') }
+  end
+
+  def test_publisher_must_match_repo_owner_or_reserved_list
+    Central.write_json(
+      File.join(@dir, 'publishers.json'),
+      'hyprzero' => { 'github_owners' => ['hyprzero-ai'], 'official' => true }
+    )
+
+    spoofed = @candidate.merge(
+      'id' => 'microsoft/hyprzero-rudiment-evil',
+      'source' => @source_req.merge('repository' => 'attacker/hyprzero-rudiment-evil')
+    )
+    err = assert_raises(Central::Invalid) { @registry.authorize(spoofed, 41, @proof) }
+    assert_includes err.message, 'must match the GitHub repository owner'
+
+    reserved_spoof = @candidate.merge(
+      'id' => 'hyprzero/hyprzero-rudiment-fake',
+      'source' => @source_req.merge('repository' => 'hyprzero/hyprzero-rudiment-fake')
+    )
+    err = assert_raises(Central::Invalid) { @registry.authorize(reserved_spoof, 41, @proof) }
+    assert_includes err.message, 'is reserved'
+
+    official = @candidate.merge(
+      'id' => 'hyprzero/hyprzero-rudiment-dj',
+      'source' => @source_req.merge('repository' => 'HyprZero-AI/hyprzero-rudiment-dj')
+    )
+    assert_equal :new, @registry.authorize(official, 41, @proof)
+
+    case_match = @candidate.merge(
+      'source' => @source_req.merge('repository' => 'Music/hyprzero-rudiment-orbit')
+    )
+    assert_equal :new, @registry.authorize(case_match, 41, @proof)
   end
 end
