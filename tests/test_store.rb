@@ -7,6 +7,7 @@ require 'zlib'
 require_relative '../scripts/store'
 require_relative '../scripts/scan'
 require_relative '../scripts/submit'
+require_relative '../scripts/status'
 require_relative 'publication'
 
 class StoreTest < Minitest::Test
@@ -435,5 +436,91 @@ class StoreTest < Minitest::Test
         ENV['GITHUB_STEP_SUMMARY'] = saved_summary
       end
     end
+  end
+
+  def test_package_status_delist_relist_block_and_delete_releases
+    accept
+    id = @candidate['id']
+    original_index_entry = {
+      'name' => 'Orbit',
+      'latest' => '1.0.0',
+      'contributors' => [41, 73],
+      'versions' => {
+        '1.0.0' => {
+          'name' => 'Orbit',
+          'min_hypr' => '0.2.0-beta.5',
+          'platforms' => { 'aarch64-apple-darwin' => { 'url' => 'https://example.invalid/a.tar.gz', 'sha256' => 'a' * 64, 'bytes' => 12 } }
+        }
+      }
+    }
+    ordered = { id => original_index_entry }
+    original_rev = Digest::SHA256.hexdigest(JSON.generate(ordered))
+    Central.write_json(File.join(@dir, 'index.json'), 'schema' => 1, 'revision' => original_rev, 'packages' => ordered)
+
+    # Delist removes from index.json but preserves reservation and archived entry.
+    res = Central::PackageStatus.apply(@dir, package_id: id, status: 'delisted', reason: 'Author request', actor: 'admin', now: '2026-12-06T12:00:00Z')
+    assert_equal 'delisted', res['status']
+    refute res['in_index']
+    assert_empty Central.json(File.binread(File.join(@dir, 'index.json'))).fetch('packages')
+    reg = @registry.entry(@candidate)
+    assert_equal 'delisted', reg['status']
+    assert_equal 'Author request', reg['status_reason']
+    assert_equal [41, 73], reg['contributors']
+    assert_equal original_index_entry, reg['archived_index']
+
+    # Relist restores exact entry and revision.
+    res = Central::PackageStatus.apply(@dir, package_id: id, status: 'listed', actor: 'admin', now: '2026-12-06T12:05:00Z')
+    assert_equal 'listed', res['status']
+    assert res['in_index']
+    restored_index = Central.json(File.binread(File.join(@dir, 'index.json')))
+    assert_equal original_rev, restored_index['revision']
+    assert_equal original_index_entry, restored_index.dig('packages', id)
+    assert_nil @registry.entry(@candidate)['archived_index']
+
+    # Block hides from Store and rejects new version submissions in preflight.
+    Central::PackageStatus.apply(@dir, package_id: id, status: 'blocked', reason: 'Policy violation', actor: 'admin')
+    assert_empty Central.json(File.binread(File.join(@dir, 'index.json'))).fetch('packages')
+    next_ver = @candidate.merge('version' => '1.0.1', 'pr' => 4)
+    err = assert_raises(Central::Invalid) { @registry.authorize(next_ver, 41, @proof) }
+    assert_includes err.message, 'blocked'
+    assert_includes err.message, 'Policy violation'
+
+    # Delisted (not blocked) allows an authorized contributor to publish a newer version, which re-lists it.
+    Central::PackageStatus.apply(@dir, package_id: id, status: 'delisted', reason: 'Buggy 1.0.0', actor: 'admin')
+    assert_equal :new, @registry.authorize(next_ver, 41, @proof)
+    @registry.reserve(next_ver, 41, @proof, { 'archive' => 'def' })
+    updated = @registry.entry(@candidate)
+    assert_equal 'listed', updated['status']
+    assert_nil updated['archived_index']
+    assert_nil updated['status_reason']
+
+    # Block with delete_releases removes all version tags and clears archived_index.
+    deleted = []
+    res = Central::PackageStatus.apply(
+      @dir,
+      package_id: id,
+      status: 'blocked',
+      reason: 'Malware',
+      delete_releases: true,
+      release_deleter: ->(tag) { deleted << tag }
+    )
+    assert_equal ["rudiments/#{id}/v1.0.0", "rudiments/#{id}/v1.0.1"], deleted
+    assert_equal deleted, res['releases_deleted']
+    assert_nil @registry.entry(@candidate)['archived_index']
+    assert @registry.entry(@candidate)['releases_deleted']
+
+    # Listing after deleted releases unblocks submissions without failing.
+    assert_raises(Central::Invalid) do
+      Central::PackageStatus.apply(@dir, package_id: id, status: 'listed', delete_releases: true)
+    end
+    res = Central::PackageStatus.apply(@dir, package_id: id, status: 'listed')
+    assert_equal 'listed', res['status']
+    refute res['in_index']
+    assert_equal :new, @registry.authorize(@candidate.merge('version' => '1.0.2', 'pr' => 5), 41, @proof)
+
+    # Validation errors.
+    assert_raises(Central::Invalid) { Central::PackageStatus.apply(@dir, package_id: 'bad/id', status: 'delisted') }
+    assert_raises(Central::Invalid) { Central::PackageStatus.apply(@dir, package_id: 'music/hyprzero-rudiment-missing', status: 'delisted') }
+    assert_raises(Central::Invalid) { Central::PackageStatus.apply(@dir, package_id: id, status: 'unknown') }
   end
 end

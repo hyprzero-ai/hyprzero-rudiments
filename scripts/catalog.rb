@@ -29,6 +29,7 @@ module Central
   SHA256_HEX = /\A[0-9a-f]{64}\z/
   MAX_JSON = 8 * 1024 * 1024
   MAX_CLI_ARCHIVE = 512 * 1024 * 1024
+  PACKAGE_STATUSES = %w[listed delisted blocked].freeze
 
   class Invalid < StandardError; end
 
@@ -54,6 +55,16 @@ module Central
     value
   rescue JSON::ParserError => e
     raise Invalid, e.message
+  end
+
+  def self.valid_package_id!(value)
+    keys = value.is_a?(String) ? value.split('/', -1) : []
+    valid = keys.size == 2 &&
+            keys.all? { |k| KEY.match?(k) && !k.include?('..') && !k.end_with?('.') && !k.end_with?('.lock') } &&
+            keys.last.start_with?('hyprzero-rudiment-') && keys.last.size > 'hyprzero-rudiment-'.size
+    raise Invalid, "Invalid Rudiment identity #{value.inspect}" unless valid
+
+    value
   end
 
   def self.path(value)
@@ -259,10 +270,10 @@ module Central
       manifest = Central.json(read(@request.fetch('manifest')))
       package = manifest.fetch('package')
       keys = [package.fetch('publisher'), package.fetch('name')]
-      raise Invalid, 'Invalid Rudiment identity' unless
-        keys.all? { |k| k.is_a?(String) && KEY.match?(k) && !k.include?('..') && !k.end_with?('.') && !k.end_with?('.lock') } &&
-        keys.last.start_with?('hyprzero-rudiment-') && keys.last.size > 'hyprzero-rudiment-'.size
-      raise Invalid, 'Give this Starter your own package ID before submitting it' if keys == ['org.example', 'hyprzero-rudiment-template']
+      raise Invalid, 'Invalid Rudiment identity' unless keys.all? { |k| k.is_a?(String) }
+
+      id = Central.valid_package_id!(keys.join('/'))
+      raise Invalid, 'Give this Starter your own package ID before submitting it' if id == 'org.example/hyprzero-rudiment-template'
 
       name = manifest.fetch('name')
       raise Invalid, 'Give the Rudiment a display name' unless name.is_a?(String) && !name.strip.empty?
@@ -328,6 +339,11 @@ module Central
     def authorize(candidate, actor, proof)
       previous = entry(candidate)
       if previous
+        if previous['status'] == 'blocked'
+          reason = previous['status_reason'].to_s.strip
+          suffix = reason.empty? ? '' : ": #{reason}"
+          raise Invalid, "This package is blocked in the Rudiments Store#{suffix}"
+        end
         found = previous.fetch('versions')[candidate.fetch('version')]
         if found
           return :resume if found['pr'] == candidate['pr'] && found['source'] == candidate['source'] && found['actor'] == actor
@@ -353,10 +369,12 @@ module Central
       end
       record = candidate.merge('actor' => actor, 'assets' => assets)
       previous = previous.merge(
+        'status' => 'listed',
         'accepted_version' => candidate.fetch('version'),
         'versions' => previous.fetch('versions').merge(candidate.fetch('version') => record),
         'contributors' => candidate.fetch('contributors')
       )
+      %w[archived_index status_reason status_updated_at status_updated_by releases_deleted].each { |k| previous.delete(k) }
       path = File.join(@root, 'registry', "#{candidate.fetch('id')}.json")
       FileUtils.mkdir_p(File.dirname(path))
       File.write(path, JSON.pretty_generate(previous) + "\n")

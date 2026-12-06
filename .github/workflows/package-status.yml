@@ -1,0 +1,107 @@
+name: Package status
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package ID (publisher/hyprzero-rudiment-name)
+        type: string
+        required: true
+      status:
+        description: Target Store status
+        type: choice
+        required: true
+        default: delisted
+        options:
+          - delisted
+          - listed
+          - blocked
+      reason:
+        description: Reason (recorded in registry and commit/PR)
+        type: string
+        required: false
+        default: ''
+      delete_releases:
+        description: Delete GitHub Releases for this package (only for delisted or blocked)
+        type: boolean
+        required: false
+        default: false
+
+permissions: {}
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  update-status:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: central-package-status
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4
+        with:
+          ruby-version: '3.3'
+      - run: ruby -Itests tests/test_store.rb
+      - name: Update registry and Store index
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ inputs.package }}
+          STATUS: ${{ inputs.status }}
+          REASON: ${{ inputs.reason }}
+          DELETE_RELEASES: ${{ inputs.delete_releases }}
+        run: ruby scripts/status.rb
+      - name: Commit and open or merge pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ inputs.package }}
+          STATUS: ${{ inputs.status }}
+          REASON: ${{ inputs.reason }}
+          DELETE_RELEASES: ${{ inputs.delete_releases }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changes to registry or index.json." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh auth setup-git
+          slug="$(printf '%s' "$PACKAGE" | tr '/.' '--' | tr -cd 'a-z0-9_-')"
+          branch="admin/status-${slug}-${GITHUB_RUN_ID}"
+          git checkout -b "$branch"
+          git add registry/ index.json
+          title="Set ${PACKAGE} status to ${STATUS}"
+          body="$(printf 'Package: `%s`\nStatus: `%s`\nRequested by: @%s' "$PACKAGE" "$STATUS" "$GITHUB_ACTOR")"
+          if [ -n "$REASON" ]; then
+            body="$(printf '%s\nReason: %s' "$body" "$REASON")"
+          fi
+          if [ "$DELETE_RELEASES" = "true" ]; then
+            body="$(printf '%s\nReleases deleted: yes' "$body")"
+          fi
+          git -c user.name="Rudiments Central" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "$title" -m "$body"
+          git push origin "HEAD:refs/heads/${branch}"
+          if pr_url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "$title" --body "$body" 2>&1)"; then
+            echo "Created PR: ${pr_url}" >> "$GITHUB_STEP_SUMMARY"
+            if gh pr merge "$pr_url" --repo "$GITHUB_REPOSITORY" --squash --delete-branch; then
+              echo "Merged ${pr_url} into main." >> "$GITHUB_STEP_SUMMARY"
+            elif gh pr merge "$pr_url" --repo "$GITHUB_REPOSITORY" --auto --squash; then
+              echo "Enabled auto-merge on ${pr_url}." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "PR is open and ready to merge: ${pr_url}" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            compare_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${branch}?expand=1"
+            {
+              echo "Branch \`${branch}\` pushed with status update \`${PACKAGE}\` → \`${STATUS}\`."
+              echo ""
+              echo "GitHub Actions is not permitted to open PRs automatically in repository settings."
+              echo "[Create and merge PR](${compare_url})"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Open PR at: ${compare_url}"
+          fi

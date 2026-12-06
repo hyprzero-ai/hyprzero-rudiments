@@ -45,4 +45,6 @@ Before inviting authors, publish the Starter with its **Submit to Rudiments Stor
 
 Configure branch protection (ruleset) on `main` to allow the **HyprZero Rudiments** app and automated checks to merge verified submission PRs, and enable auto-merge in repository settings. Issues stay open for questions and discussion.
 
+Maintainers can hide, restore or block a package from **Actions → Package status** (`delisted`, `listed`, `blocked`) with an optional reason and release deletion. Package IDs stay reserved in `registry/` after delisting or blocking.
+
 For local checks run `ruby -Itests tests/test_store.rb`.
