@@ -199,7 +199,7 @@ module Central
             )
           end
           head = Central.cmd('git', 'rev-parse', 'HEAD', dir: dir).strip
-          Central.cmd('git', 'push', '--quiet', '--force-with-lease', 'origin', "HEAD:refs/heads/#{@pr_branch}", dir: dir)
+          Central.cmd('git', 'push', '--quiet', "--force-with-lease=refs/heads/#{@pr_branch}:#{pr_head}", 'origin', "HEAD:refs/heads/#{@pr_branch}", dir: dir)
           return unless merge
 
           begin
