@@ -574,4 +574,36 @@ class StoreTest < Minitest::Test
     )
     assert_equal :new, @registry.authorize(case_match, 41, @proof)
   end
+
+  def test_extract_tar_gz_skips_pax_extended_headers
+    archive = File.join(@dir, "pax.tar.gz")
+    tar = File.join(@dir, "pax.tar")
+    File.open(tar, "wb") do |io|
+      pax_body = "28 mtime=1765070000.123456\n"
+      pax_header = Gem::Package::TarHeader.new(
+        name: "././@PaxHeader", mode: 0o644, size: pax_body.bytesize, prefix: "", typeflag: "x"
+      )
+      io.write(pax_header.to_s)
+      io.write(pax_body)
+      io.write(0.chr * ((512 - (pax_body.bytesize % 512)) % 512))
+
+      payload = "#!/bin/sh\necho hi\n"
+      file_header = Gem::Package::TarHeader.new(
+        name: "Contents/MacOS/hypr", mode: 0o755, size: payload.bytesize, prefix: "", typeflag: "0"
+      )
+      io.write(file_header.to_s)
+      io.write(payload)
+      io.write(0.chr * ((512 - (payload.bytesize % 512)) % 512))
+      io.write(0.chr * 1024)
+    end
+    Zlib::GzipWriter.open(archive) { |gz| File.open(tar, "rb") { |f| IO.copy_stream(f, gz) } }
+
+    dest = File.join(@dir, "out")
+    FileUtils.mkdir_p(dest)
+    Central.extract_tar_gz(archive, dest)
+    extracted = File.join(dest, "Contents/MacOS/hypr")
+    assert File.file?(extracted)
+    assert_equal "#!/bin/sh\necho hi\n", File.binread(extracted)
+    refute File.exist?(File.join(dest, "@PaxHeader"))
+  end
 end

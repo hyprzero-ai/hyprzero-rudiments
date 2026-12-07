@@ -90,7 +90,7 @@ module Central
     Zlib::GzipReader.open(archive_path) do |gz|
       Gem::Package::TarReader.new(gz) do |reader|
         reader.each do |entry|
-          next if entry.directory?
+          next if entry.directory? || %w[x g].include?(entry.header.typeflag)
 
           rel = path(entry.full_name.sub(%r{\A\./}, ''))
           raise Invalid, "CLI archive contains non-regular entry #{rel}" unless entry.file?
@@ -248,6 +248,8 @@ module Central
     Dir.mktmpdir do |dir|
       repo = File.join(dir, 'source')
       cmd('git', 'init', '--quiet', repo)
+      cmd('git', 'config', 'core.autocrlf', 'false', dir: repo)
+      cmd('git', 'config', 'core.eol', 'lf', dir: repo)
       cmd('git', 'fetch', '--quiet', '--no-tags', '--depth=1', "https://github.com/#{source['repository']}.git", source['commit'], dir: repo)
       cmd('git', 'checkout', '--quiet', '--detach', 'FETCH_HEAD', dir: repo)
       root = File.dirname(File.join(repo, source['manifest']))
