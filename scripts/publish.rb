@@ -224,25 +224,35 @@ module Central
 
     def merge_pr(head)
       pr_path = "repos/#{@repo}/pulls/#{@pr_number}"
-      12.times do
+      last_state = nil
+      20.times do
         info = Central.api(pr_path)
         return if info['merged']
 
-        state = info['mergeable']
-        break if state == true
-        raise Invalid, '409: main changed during validation' if state == false
+        if info.dig('head', 'sha') == head
+          state = info['mergeable']
+          last_state = info['mergeable_state']
+          break if state == true && last_state != 'unknown'
+          raise Invalid, '409: main changed during validation' if state == false
+        end
 
         sleep 1
       end
-      begin
-        merged = Central.api("#{pr_path}/merge", method: 'PUT', data: { 'sha' => head, 'merge_method' => 'squash' })
-        return if merged['merged']
-      rescue Invalid => e
-        if e.message.include?('auto-merge') || e.message.include?('Required status check')
-          enable_auto_merge
-          return
+      4.times do |i|
+        begin
+          merged = Central.api("#{pr_path}/merge", method: 'PUT', data: { 'sha' => head, 'merge_method' => 'squash' })
+          return if merged['merged']
+        rescue Invalid => e
+          if e.message.include?('auto-merge') || e.message.include?('Required status check')
+            enable_auto_merge
+            return
+          end
+          if e.message.include?('405') && i < 3
+            sleep 2
+            next
+          end
+          raise Invalid, "#{e.message} (mergeable_state=#{last_state})"
         end
-        raise
       end
       raise Invalid, 'GitHub did not merge the submission pull request'
     end
