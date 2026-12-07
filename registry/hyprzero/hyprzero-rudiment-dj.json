@@ -1,0 +1,60 @@
+{
+  "versions": {
+    "1.8.31": {
+      "id": "hyprzero/hyprzero-rudiment-dj",
+      "name": "HyprZero DJ",
+      "version": "1.8.31",
+      "min_hypr": "0.2.0-beta.5",
+      "contributors": [
+        803388
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-pc-windows-msvc"
+      ],
+      "listing": {
+        "summary": "Open a wired two- or four-deck console from Templates. Mix with frequency-colored waveforms, synced loops, Key Lock, EQ and two shared effect sends with Delay and Reverb.",
+        "screenshots": [
+          {
+            "asset": "89c9140e294c1e98d025a88d8277b0b2a2ded896b7352b7feaf22f4a400b22d5.webp",
+            "alt": "Four-deck HyprZero DJ console: the FX Rack with Delay and Reverb sends on top, Decks A to D with beat-gridded waveforms around a four-channel mixer",
+            "sha256": "89c9140e294c1e98d025a88d8277b0b2a2ded896b7352b7feaf22f4a400b22d5"
+          },
+          {
+            "asset": "c9a06ba07f27540bef3976da5e0eafade25fd63cb8b17590bdcf6457eae12d35.webp",
+            "alt": "Two-deck HyprZero DJ console: Deck A as master and Deck B in Sync, with the two-channel mixer between them and the FX Rack above",
+            "sha256": "c9a06ba07f27540bef3976da5e0eafade25fd63cb8b17590bdcf6457eae12d35"
+          }
+        ]
+      },
+      "source": {
+        "repository": "hyprzero-ai/hyprzero-rudiment-dj",
+        "repository_id": 1468003197,
+        "commit": "b033fd63540f5f1024f65a8c5582eb5fd3baacef",
+        "manifest": "rudiment.template.json",
+        "run_id": 47749217252,
+        "actor_id": 803388,
+        "event": "workflow_dispatch"
+      },
+      "cargo_lock_sha256": "f45e9b23c9367e6aeb215aeeebc40f6cfd0a0737c8d47b8fd7bb5173972663d4",
+      "pr": 3,
+      "pr_branch": "submissions/hyprzero/hyprzero-rudiment-dj/1.8.31-47749217252",
+      "pr_file": "submissions/hyprzero/hyprzero-rudiment-dj/1.8.31.json",
+      "repository_id": 1468003197,
+      "host_version": "0.2.0-beta.5",
+      "build_run": 47749243377,
+      "actor": 803388,
+      "assets": {
+        "package-aarch64-apple-darwin.tar.gz": "5ebf62d16a06fc1b65347eef8f85e59d0e357f2e993f11e03bb5533e52c47550",
+        "package-x86_64-pc-windows-msvc.tar.gz": "68bb88dabf675fc491afd7fddc399256db99eb83cb6aad676bd931a491cd9831",
+        "89c9140e294c1e98d025a88d8277b0b2a2ded896b7352b7feaf22f4a400b22d5.webp": "89c9140e294c1e98d025a88d8277b0b2a2ded896b7352b7feaf22f4a400b22d5",
+        "c9a06ba07f27540bef3976da5e0eafade25fd63cb8b17590bdcf6457eae12d35.webp": "c9a06ba07f27540bef3976da5e0eafade25fd63cb8b17590bdcf6457eae12d35"
+      }
+    }
+  },
+  "status": "listed",
+  "accepted_version": "1.8.31",
+  "contributors": [
+    803388
+  ]
+}
