@@ -196,6 +196,15 @@ class StoreTest < Minitest::Test
       'artifacts' => {},
       'store' => { 'min_hypr' => '0.2.0-beta.5', 'contributors' => [41], 'targets' => ['aarch64-apple-darwin'] }
     }
+    File.write(File.join(root, 'rudiment.template.json'), JSON.generate(manifest))
+    Central.cmd('git', 'add', '.', dir: repo)
+    Central.cmd('git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'no sdk', dir: repo)
+    sha = Central.cmd('git', 'rev-parse', 'HEAD', dir: repo).strip
+    req = Central.submit(@source_req.merge('commit' => sha, 'manifest' => 'effects/orbit/rudiment.template.json'))
+    err = assert_raises(Central::Invalid) { Central::Source.new(req, repo).candidate(host_version: '0.2.0-beta.5') }
+    assert_match(/sdk\.major and sdk\.minor/, err.message)
+
+    manifest['sdk'] = { 'major' => 2, 'minor' => 0 }
     File.binwrite(File.join(root, 'Cargo.lock'), "version = 4\n")
     File.binwrite(File.join(root, 'store', 'cover.png'), "\x89PNG\r\n\x1a\n".b)
     File.write(File.join(root, 'store', 'listing.json'), JSON.generate(card))
@@ -217,6 +226,7 @@ class StoreTest < Minitest::Test
     assert_equal Digest::SHA256.file(File.join(scan_dir, Dir.children(scan_dir).fetch(0))).hexdigest,
                  got.dig('listing', 'cover', 'sha256')
     assert_equal '1.0.0-rc.2+7', got['version']
+    assert_equal({ 'major' => 2, 'minor' => 0 }, got['sdk'])
     assert_equal 'Orbit', got.dig('listing', 'summary')
     assert_equal got.dig('listing', 'cover', 'sha256') + '.png', got.dig('listing', 'cover', 'asset')
     assert_equal Digest::SHA256.hexdigest("version = 4\n"), got['cargo_lock_sha256']

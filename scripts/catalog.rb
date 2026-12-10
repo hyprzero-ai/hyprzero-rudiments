@@ -279,6 +279,10 @@ module Central
 
       name = manifest.fetch('name')
       raise Invalid, 'Give the Rudiment a display name' unless name.is_a?(String) && !name.strip.empty?
+
+      sdk = manifest['sdk']
+      raise Invalid, 'Declare the SDK version as sdk.major and sdk.minor in the manifest' unless
+        sdk.is_a?(Hash) && %w[major minor].all? { |k| sdk[k].is_a?(Integer) && !sdk[k].negative? }
       raise Invalid, 'Submit native source, with an empty artifacts object' unless manifest['artifacts'] == {}
 
       store = manifest.fetch('store')
@@ -307,7 +311,8 @@ module Central
       native = !manifest['program'].nil? || !manifest.fetch('modules').empty?
       lock = read(sibling('Cargo.lock')) if native
       { 'id' => keys.join('/'), 'name' => name, 'version' => Central.semver(manifest.fetch('version')),
-        'min_hypr' => minimum, 'contributors' => ids, 'targets' => targets,
+        'min_hypr' => minimum, 'sdk' => { 'major' => sdk['major'], 'minor' => sdk['minor'] },
+        'contributors' => ids, 'targets' => targets,
         'listing' => listing, 'source' => @request, 'cargo_lock_sha256' => lock && Digest::SHA256.hexdigest(lock) }
     end
   end
@@ -325,6 +330,11 @@ module Central
     def publishers
       path = File.join(@root, 'publishers.json')
       File.file?(path) ? Central.json(File.binread(path)) : {}
+    end
+
+    # The index's `official` mark: the publisher is reserved and marked official.
+    def official?(package_id)
+      publishers.dig(package_id.split('/', 2).first, 'official') == true
     end
 
     def verify_publisher!(candidate, previous)

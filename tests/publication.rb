@@ -41,6 +41,7 @@ class PublicationTest < Minitest::Test
       Dir.chdir(temp) do
         %w[submission verified packages catalog].each { |p| Dir.mkdir(p) }
         Central.write_json('catalog/index.json', 'schema' => 1, 'packages' => {})
+        Central.write_json('catalog/publishers.json', 'studio' => { 'github_owners' => ['studio'], 'official' => true })
         pr_branch = 'submissions/studio/hyprzero-rudiment-orbit/1.0.0-10'
         Central.write_json(
           'event.json',
@@ -77,6 +78,7 @@ class PublicationTest < Minitest::Test
           'repository_id' => 111,
           'targets' => ['aarch64-apple-darwin'],
           'min_hypr' => '0.2.0-beta.5',
+          'sdk' => { 'major' => 2, 'minor' => 0 },
           'source' => source,
           'listing' => { 'cover' => image, 'screenshots' => [image] }
         }
@@ -115,12 +117,18 @@ class PublicationTest < Minitest::Test
         refute publisher.merged
 
         publisher.outage = false
+        other = { 'name' => 'Other', 'latest' => '0.1.0', 'contributors' => [9], 'versions' => {} }
+        Central.write_json('catalog/index.json', 'schema' => 1, 'packages' => { 'other/hyprzero-rudiment-x' => other })
         publisher.publish
         assert publisher.merged
         assert publisher.closed_superseded
         assert_equal [signed], publisher.uploads
         entry = Central.json(File.binread('catalog/index.json')).fetch('packages').fetch(candidate['id'])
         assert_equal '1.0.0', entry['latest']
+        assert_equal true, entry['official']
+        assert_equal({ 'major' => 2, 'minor' => 0 }, entry.dig('versions', '1.0.0', 'sdk'))
+        packages = Central.json(File.binread('catalog/index.json')).fetch('packages')
+        assert_equal false, packages.dig('other/hyprzero-rudiment-x', 'official')
         assert_equal signed.fetch(File.basename(file)), entry.dig('versions', '1.0.0', 'platforms', 'aarch64-apple-darwin', 'sha256')
         public_image = entry.dig('versions', '1.0.0', 'listing', 'cover')
         assert_equal "https://example.invalid/#{image['asset']}", public_image['url']

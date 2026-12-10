@@ -66,6 +66,7 @@ module Central
           existing[c['version']] = {
             'name' => c['name'],
             'min_hypr' => c['min_hypr'],
+            'sdk' => c['sdk'],
             'source' => c['source'].merge('repository_id' => c['repository_id']),
             'listing' => listing,
             'contributors' => c['contributors'],
@@ -80,6 +81,8 @@ module Central
             'contributors' => existing.fetch(accepted.last)['contributors'],
             'versions' => existing
           }
+          # The official mark follows publishers.json on every publication.
+          packages.each { |id, package| package['official'] = registry.official?(id) }
           ordered = packages.sort.to_h
           revision = Digest::SHA256.hexdigest(JSON.generate(ordered))
           Central.write_json(File.join(dir, 'index.json'), 'schema' => 1, 'revision' => revision, 'packages' => ordered)

@@ -20,7 +20,7 @@ The first accepted submission reserves the pair `publisher/package-name`. Both `
 }
 ```
 
-Place this field alongside `package`, `version` and the Rudiment declarations in `rudiment.template.json`. Native packages need Cargo source and its lockfile. Data-only submissions can also use `rudiment.json` with an empty artifacts object. For a package in a subdirectory, enter its repository-relative manifest path.
+Place this field alongside `package`, `version` and the Rudiment declarations in `rudiment.template.json`. Keep the manifest's `sdk` version: the catalog lists it, and HyprZero offers a version only to an app with the same SDK major. Native packages need Cargo source and its lockfile. Data-only submissions can also use `rudiment.json` with an empty artifacts object. For a package in a subdirectory, enter its repository-relative manifest path.
 
 ## Checks and release
 

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "93bb5bd7cbef2e7c4487bf9ad5372c029ad8d2a53c9d360d1818abff8e77370a",
+  "revision": "0eafe2b4671a08b01b41cdcc2f5719f538547c56c384c843317bfdb69453f157",
   "packages": {
     "hyprzero/hyprzero-rudiment-dj": {
       "name": "HyprZero DJ",
@@ -12,6 +12,10 @@
         "1.8.31": {
           "name": "HyprZero DJ",
           "min_hypr": "0.2.0-beta.5",
+          "sdk": {
+            "major": 1,
+            "minor": 36
+          },
           "source": {
             "repository": "hyprzero-ai/hyprzero-rudiment-dj",
             "repository_id": 1468003197,
@@ -54,7 +58,8 @@
             }
           }
         }
-      }
+      },
+      "official": true
     }
   }
 }
