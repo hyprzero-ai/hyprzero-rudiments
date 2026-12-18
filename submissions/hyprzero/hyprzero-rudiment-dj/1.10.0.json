@@ -1,0 +1,9 @@
+{
+  "repository": "hyprzero-ai/hyprzero-rudiment-dj",
+  "repository_id": 1468003197,
+  "commit": "3194669418127208a6f9786acdcc966a42a6a02e",
+  "manifest": "rudiment.template.json",
+  "run_id": 50224552463,
+  "actor_id": 803388,
+  "event": "workflow_dispatch"
+}
