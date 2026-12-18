@@ -1,1 +1,6 @@
 .DS_Store
+
+# Worktrees, working notes and checks stay on each machine (AGENTS.md).
+/.worktrees/
+/docs/dev/
+/docs/evidence/
