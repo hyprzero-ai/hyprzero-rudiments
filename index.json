@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": "9ab39bb12788e46110668b54e4b65c8aba428adbf537f37a9236ed990692bc39",
+  "revision": "ef5c8f292de46bf39bd9ba3014c7eebd93c18e8192d99e6f93e27376396e582f",
   "packages": {
     "hyprzero/hyprzero-rudiment-dj": {
       "name": "HyprZero DJ",
-      "latest": "1.9.0",
+      "latest": "1.10.0",
       "contributors": [
         803388
       ],
@@ -104,6 +104,55 @@
               "url": "https://github.com/hyprzero-ai/hyprzero-rudiments/releases/download/rudiments/hyprzero/hyprzero-rudiment-dj/v1.9.0/package-x86_64-pc-windows-msvc.tar.gz",
               "sha256": "a4a2123b8c44be1acfc5ad958d9e9870ce898bae3d54981929f95967f78d544f",
               "bytes": 305189
+            }
+          }
+        },
+        "1.10.0": {
+          "name": "HyprZero DJ",
+          "min_hypr": "0.4.0",
+          "sdk": {
+            "major": 2,
+            "minor": 1
+          },
+          "source": {
+            "repository": "hyprzero-ai/hyprzero-rudiment-dj",
+            "repository_id": 1468003197,
+            "commit": "3194669418127208a6f9786acdcc966a42a6a02e",
+            "manifest": "rudiment.template.json",
+            "run_id": 50224552463,
+            "actor_id": 803388,
+            "event": "workflow_dispatch"
+          },
+          "listing": {
+            "summary": "Open a wired two- or four-deck console from Templates. Mix with frequency-colored waveforms, synced loops, Key Lock, EQ and two shared effect sends with Delay and Reverb.",
+            "screenshots": [
+              {
+                "url": "https://github.com/hyprzero-ai/hyprzero-rudiments/releases/download/rudiments/hyprzero/hyprzero-rudiment-dj/v1.10.0/89c9140e294c1e98d025a88d8277b0b2a2ded896b7352b7feaf22f4a400b22d5.webp",
+                "sha256": "89c9140e294c1e98d025a88d8277b0b2a2ded896b7352b7feaf22f4a400b22d5",
+                "bytes": 193306,
+                "alt": "Four-deck HyprZero DJ console: the FX Rack with Delay and Reverb sends on top, Decks A to D with beat-gridded waveforms around a four-channel mixer"
+              },
+              {
+                "url": "https://github.com/hyprzero-ai/hyprzero-rudiments/releases/download/rudiments/hyprzero/hyprzero-rudiment-dj/v1.10.0/c9a06ba07f27540bef3976da5e0eafade25fd63cb8b17590bdcf6457eae12d35.webp",
+                "sha256": "c9a06ba07f27540bef3976da5e0eafade25fd63cb8b17590bdcf6457eae12d35",
+                "bytes": 146360,
+                "alt": "Two-deck HyprZero DJ console: Deck A as master and Deck B in Sync, with the two-channel mixer between them and the FX Rack above"
+              }
+            ]
+          },
+          "contributors": [
+            803388
+          ],
+          "platforms": {
+            "aarch64-apple-darwin": {
+              "url": "https://github.com/hyprzero-ai/hyprzero-rudiments/releases/download/rudiments/hyprzero/hyprzero-rudiment-dj/v1.10.0/package-aarch64-apple-darwin.tar.gz",
+              "sha256": "98886fa6c925bc5e9ee5af01b52479875a58d03601896c0f85e8e6c4f9154eb7",
+              "bytes": 386801
+            },
+            "x86_64-pc-windows-msvc": {
+              "url": "https://github.com/hyprzero-ai/hyprzero-rudiments/releases/download/rudiments/hyprzero/hyprzero-rudiment-dj/v1.10.0/package-x86_64-pc-windows-msvc.tar.gz",
+              "sha256": "5ec9308b39792bb45b371d27233afe6378f7b3f692ad5b0f6de9b32545f0a8eb",
+              "bytes": 304835
             }
           }
         }

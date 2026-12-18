@@ -109,6 +109,61 @@
         "89c9140e294c1e98d025a88d8277b0b2a2ded896b7352b7feaf22f4a400b22d5.webp": "89c9140e294c1e98d025a88d8277b0b2a2ded896b7352b7feaf22f4a400b22d5",
         "c9a06ba07f27540bef3976da5e0eafade25fd63cb8b17590bdcf6457eae12d35.webp": "c9a06ba07f27540bef3976da5e0eafade25fd63cb8b17590bdcf6457eae12d35"
       }
+    },
+    "1.10.0": {
+      "id": "hyprzero/hyprzero-rudiment-dj",
+      "name": "HyprZero DJ",
+      "version": "1.10.0",
+      "min_hypr": "0.4.0",
+      "sdk": {
+        "major": 2,
+        "minor": 1
+      },
+      "contributors": [
+        803388
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-pc-windows-msvc"
+      ],
+      "listing": {
+        "summary": "Open a wired two- or four-deck console from Templates. Mix with frequency-colored waveforms, synced loops, Key Lock, EQ and two shared effect sends with Delay and Reverb.",
+        "screenshots": [
+          {
+            "asset": "89c9140e294c1e98d025a88d8277b0b2a2ded896b7352b7feaf22f4a400b22d5.webp",
+            "alt": "Four-deck HyprZero DJ console: the FX Rack with Delay and Reverb sends on top, Decks A to D with beat-gridded waveforms around a four-channel mixer",
+            "sha256": "89c9140e294c1e98d025a88d8277b0b2a2ded896b7352b7feaf22f4a400b22d5"
+          },
+          {
+            "asset": "c9a06ba07f27540bef3976da5e0eafade25fd63cb8b17590bdcf6457eae12d35.webp",
+            "alt": "Two-deck HyprZero DJ console: Deck A as master and Deck B in Sync, with the two-channel mixer between them and the FX Rack above",
+            "sha256": "c9a06ba07f27540bef3976da5e0eafade25fd63cb8b17590bdcf6457eae12d35"
+          }
+        ]
+      },
+      "source": {
+        "repository": "hyprzero-ai/hyprzero-rudiment-dj",
+        "repository_id": 1468003197,
+        "commit": "3194669418127208a6f9786acdcc966a42a6a02e",
+        "manifest": "rudiment.template.json",
+        "run_id": 50224552463,
+        "actor_id": 803388,
+        "event": "workflow_dispatch"
+      },
+      "cargo_lock_sha256": "c0ccbda95dc3c1422ca53216714c07ea22ab20ec1c39e788fd5d72052935b8e9",
+      "pr": 5,
+      "pr_branch": "submissions/hyprzero/hyprzero-rudiment-dj/1.10.0-50224552463",
+      "pr_file": "submissions/hyprzero/hyprzero-rudiment-dj/1.10.0.json",
+      "repository_id": 1468003197,
+      "host_version": "0.4.0",
+      "build_run": 50224582754,
+      "actor": 803388,
+      "assets": {
+        "package-aarch64-apple-darwin.tar.gz": "98886fa6c925bc5e9ee5af01b52479875a58d03601896c0f85e8e6c4f9154eb7",
+        "package-x86_64-pc-windows-msvc.tar.gz": "5ec9308b39792bb45b371d27233afe6378f7b3f692ad5b0f6de9b32545f0a8eb",
+        "89c9140e294c1e98d025a88d8277b0b2a2ded896b7352b7feaf22f4a400b22d5.webp": "89c9140e294c1e98d025a88d8277b0b2a2ded896b7352b7feaf22f4a400b22d5",
+        "c9a06ba07f27540bef3976da5e0eafade25fd63cb8b17590bdcf6457eae12d35.webp": "c9a06ba07f27540bef3976da5e0eafade25fd63cb8b17590bdcf6457eae12d35"
+      }
     }
   },
   "status": "listed",
